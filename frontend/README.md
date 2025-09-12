@@ -1,3 +1,34 @@
+# Frontend (Next.js)
+
+This folder contains the Next.js frontend for the Uranus project.
+
+Environment
+- Create a `.env.local` file in this folder (`frontend/.env.local`) and add:
+
+```
+GEMINI_API_KEY=your_google_generative_api_key_here
+```
+
+Notes
+- The app exposes a server-side API at `/api/gemini` which proxies prompts to the Google Generative Language API using the `GEMINI_API_KEY` environment variable. This keeps the API key on the server and out of client bundles.
+- Do NOT use `NEXT_PUBLIC_` prefix for this key; it should remain server-only.
+
+Run locally
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Build
+
+```bash
+cd frontend
+npm install
+npm run build
+npm start
+```
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

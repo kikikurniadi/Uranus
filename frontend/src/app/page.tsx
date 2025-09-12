@@ -1,7 +1,30 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { NotebookTabs, Settings, PlusCircle, FileText, Sparkles, Send, Bot } from 'lucide-react';
+
+// Type definitions
+type Source = { id: string; name: string; content: string };
+type ChatMessage = { sender: 'user' | 'assistant'; text: string };
+
+interface SourcePanelProps {
+    sources: Source[];
+    activeSourceId: string | null;
+    onSelectSource: (id: string) => void;
+}
+
+interface ContentPanelProps {
+    activeSource: Source | null | undefined;
+    onSummarize: () => void;
+}
+
+interface ChatPanelProps {
+    messages: ChatMessage[];
+    onSendMessage: (q: string) => void;
+    onSuggestQuestions: () => void;
+    isLoading: boolean;
+}
 
 // --- LANGKAH 2.1: DATA DUMMY UNTUK KONTEN PAJAK ---
 const taxSources = [
@@ -32,7 +55,7 @@ const taxSources = [
                     <li><strong>Hitung Penghasilan Bruto:</strong> Jumlahkan gaji pokok dan semua tunjangan.</li>
                     <li><strong>Hitung Penghasilan Neto:</strong> Kurangi penghasilan bruto dengan biaya-biaya pengurang seperti biaya jabatan (5% dari bruto, maks. Rp 500.000/bulan) dan iuran pensiun.</li>
                     <li><strong>Hitung Penghasilan Kena Pajak (PKP):</strong> Kurangi penghasilan neto setahun dengan Penghasilan Tidak Kena Pajak (PTKP). PTKP untuk wajib pajak orang pribadi lajang (TK/0) adalah Rp 54.000.000 per tahun.</li>
-                    <li><strong>Hitung PPh 21 Terutang:</strong> Kalikan PKP dengan tarif pajak progresif sesuai Pasal 17 UU PPh.</li>
+                    <li><strong>Hitung PPh 21 Terutang:</strong> Kalikan PKP dengan tarif progresif sesuai Pasal 17 UU PPh.</li>
                   </ol>
                   <p><strong>Contoh Tarif Progresif:</strong><br> - 0-60 juta: 5%<br> - >60-250 juta: 15%<br> - dst.</p>`
     },
@@ -53,22 +76,24 @@ const taxSources = [
 
 // --- LANGKAH 3: MEMBUAT KOMPONEN-KOMPONEN UI ---
 
-const Header = () => (
+const Header: React.FC = () => (
     <header className="bg-gray-800 border-b border-gray-700 px-4 py-2 flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-3">
             <NotebookTabs className="text-blue-400" />
             <h1 className="text-xl font-bold text-white">Konsultan Pajak AI</h1>
         </div>
-        <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4">
             <button className="p-2 rounded-full hover:bg-gray-700 transition-colors">
                 <Settings />
             </button>
-            <img src="https://placehold.co/32x32/3b82f6/ffffff?text=U" alt="User Avatar" className="w-8 h-8 rounded-full" />
+            <div className="w-8 h-8 relative">
+              <Image src="https://placehold.co/32x32/3b82f6/ffffff?text=U" alt="User Avatar" fill sizes="32px" className="rounded-full object-cover" />
+            </div>
         </div>
     </header>
 );
 
-const SourcePanel = ({ sources, activeSourceId, onSelectSource }) => (
+const SourcePanel: React.FC<SourcePanelProps> = ({ sources, activeSourceId, onSelectSource }) => (
     <div className="md:col-span-3 bg-gray-800 rounded-lg p-4 flex flex-col overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">Sumber Pengetahuan</h2>
@@ -93,7 +118,7 @@ const SourcePanel = ({ sources, activeSourceId, onSelectSource }) => (
     </div>
 );
 
-const ContentPanel = ({ activeSource, onSummarize }) => (
+const ContentPanel: React.FC<ContentPanelProps> = ({ activeSource, onSummarize }) => (
     <div className="md:col-span-5 bg-gray-800 rounded-lg p-4 flex flex-col overflow-y-auto">
         <div className="flex justify-between items-center mb-4 pb-2 border-b border-gray-700">
             <h3 className="text-xl font-bold truncate pr-4">{activeSource ? activeSource.name : 'Pilih dokumen untuk dilihat'}</h3>
@@ -112,9 +137,9 @@ const ContentPanel = ({ activeSource, onSummarize }) => (
     </div>
 );
 
-const ChatPanel = ({ messages, onSendMessage, onSuggestQuestions, isLoading }) => {
-    const chatHistoryRef = useRef(null);
-    const [query, setQuery] = useState("");
+const ChatPanel: React.FC<ChatPanelProps> = ({ messages, onSendMessage, onSuggestQuestions, isLoading }) => {
+    const chatHistoryRef = useRef<HTMLDivElement | null>(null);
+    const [query, setQuery] = useState<string>("");
 
     useEffect(() => {
         if (chatHistoryRef.current) {
@@ -122,8 +147,10 @@ const ChatPanel = ({ messages, onSendMessage, onSuggestQuestions, isLoading }) =
         }
     }, [messages]);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+    const handleSubmit = (e?: React.FormEvent) => {
+        if (e && typeof (e as React.FormEvent).preventDefault === 'function') {
+            (e as React.FormEvent).preventDefault();
+        }
         if (query.trim()) {
             onSendMessage(query);
             setQuery("");
@@ -180,10 +207,10 @@ const ChatPanel = ({ messages, onSendMessage, onSuggestQuestions, isLoading }) =
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
-                                handleSubmit(e);
+                                handleSubmit();
                             }
                         }}
-                        rows="1" 
+                        rows={1} 
                         className="w-full bg-gray-700 border border-gray-600 rounded-lg p-3 pr-12 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all" 
                         placeholder="Tulis pertanyaan Anda..."
                     />
@@ -199,9 +226,9 @@ const ChatPanel = ({ messages, onSendMessage, onSuggestQuestions, isLoading }) =
 
 // --- LANGKAH 2.2, 4 & 5: KOMPONEN UTAMA, STATE, & LOGIKA API ---
 export default function TaxAssistantPage() {
-    const [sources] = useState(taxSources);
-    const [activeSourceId, setActiveSourceId] = useState(null);
-    const [messages, setMessages] = useState([
+    const [sources] = useState<Source[]>(taxSources);
+    const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
+    const [messages, setMessages] = useState<ChatMessage[]>([
         { sender: 'assistant', text: 'Halo! Saya adalah asisten pajak AI Anda. Pilih sebuah dokumen dan ajukan pertanyaan untuk memulai.' }
     ]);
     const [isLoading, setIsLoading] = useState(false);
@@ -215,48 +242,74 @@ export default function TaxAssistantPage() {
         }
     }, [sources]);
 
-    const addMessage = (sender, text) => {
+    const addMessage = (sender: ChatMessage['sender'], text: string) => {
         setMessages(prev => [...prev, { sender, text }]);
     };
     
-    const callGeminiAPI = async (prompt) => {
+    const callGeminiAPI = async (prompt: string) => {
         setIsLoading(true);
         try {
-            const apiKey = ""; // Disediakan oleh environment
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
-            const payload = { contents: [{ parts: [{ text: prompt }] }] };
-
-            const response = await fetch(apiUrl, {
+            const res = await fetch('/api/gemini', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify({ prompt })
             });
 
-            if (!response.ok) throw new Error(`API error: ${response.statusText}`);
+            if (!res.ok) {
+                const txt = await res.text();
+                throw new Error(`Server error: ${txt}`);
+            }
 
-            const result = await response.json();
-            const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            const json = await res.json();
+            const text: string | null = json.text ?? null;
 
             if (text) {
                 addMessage('assistant', text.replace(/\n/g, '<br>'));
+            } else if (json.error) {
+                addMessage('assistant', `Terjadi kesalahan: ${json.error}`);
             } else {
                 addMessage('assistant', 'Maaf, saya tidak menerima respons yang valid. Coba lagi.');
             }
-        } catch (error) {
-            console.error("Error calling Gemini API:", error);
-            addMessage('assistant', `Terjadi kesalahan: ${error.message}. Silakan coba lagi nanti.`);
+        } catch (error: unknown) {
+            console.error("Error calling local Gemini API:", error);
+            const message = error instanceof Error ? error.message : String(error);
+            addMessage('assistant', `Terjadi kesalahan: ${message}. Silakan coba lagi nanti.`);
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleSendMessage = (query) => {
+    const handleSendMessage = (query: string) => {
         if (!activeSource) {
             addMessage('assistant', 'Silakan pilih dokumen terlebih dahulu.');
             return;
         }
+
+    const currentMessages: ChatMessage[] = [...messages, { sender: 'user', text: query }];
         addMessage('user', query);
-        const prompt = `Anda adalah asisten pajak ahli. Berdasarkan DOKUMEN berikut, jawab PERTANYAAN pengguna. Jawab hanya berdasarkan informasi dari dokumen. Jika jawabannya tidak ada di dalam dokumen, katakan Anda tidak dapat menemukannya di sumber yang diberikan.\n\nDOKUMEN:\n---\n${activeSource.content}\n---\n\nPERTANYAAN: ${query}`;
+        
+        // Format riwayat obrolan untuk dikirim sebagai konteks
+        const formattedHistory = currentMessages
+            .map(msg => {
+                // Mengubah format untuk AI: menghapus HTML dan memberi label peran
+                const role = msg.sender === 'user' ? 'PENGGUNA' : 'ASISTEN';
+                const text = msg.text.replace(/<br>/g, '\n').replace(/<[^>]*>/g, ''); // Hapus semua tag HTML
+                return `${role}: ${text}`;
+            })
+            .join('\n');
+
+        const prompt = `Anda adalah asisten pajak ahli. Anda sedang dalam percakapan. Jawab pertanyaan PENGGUNA TERAKHIR berdasarkan konteks dari DOKUMEN dan RIWAYAT OBROLAN. Jawab hanya berdasarkan informasi dari dokumen. Jika jawabannya tidak ada di dalam dokumen, katakan Anda tidak dapat menemukannya di sumber yang diberikan.
+
+DOKUMEN:
+---
+${activeSource.content}
+---
+
+RIWAYAT OBROLAN:
+---
+${formattedHistory}
+---
+`;
         callGeminiAPI(prompt);
     };
 
